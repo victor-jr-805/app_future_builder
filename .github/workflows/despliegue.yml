@@ -1,0 +1,46 @@
+name: Compilacion y Despliegue Multiplataforma
+
+on:
+  push:
+    branches: [main] # Se ejecuta automáticamente cada vez que haces 'git push' a la rama main
+
+jobs:
+  build-web-and-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Obtener código fuente
+        uses: actions/checkout@v3
+
+      - name: 2. Configurar Java para Android
+        uses: actions/setup-java@v3
+        with:
+          distribution: "zulu"
+          java-version: "17"
+
+      - name: 3. Instalar SDK de Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.x"
+          channel: "stable"
+
+      - name: 4. Descargar dependencias
+        run: flutter pub get
+
+      - name: 5. Compilar versión Web
+        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
+
+      - name: 6. Compilar ejecutable APK para Android
+        run: flutter build apk --release
+
+      - name: 7. Publicar sitio Web en GitHub Pages
+        uses: peaceiris/actions-gh-pages@v3
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./build/web
+
+      - name: 8. Subir el APK de Android como paquete descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: App-Android-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
