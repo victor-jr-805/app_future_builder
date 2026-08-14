@@ -1,53 +1,86 @@
-name: Compilacion y Despliegue Multiplataforma
+name: Compilacion Multiplataforma (Web, APK, Linux, Windows)
 
 on:
   push:
-    branches: [ main ] # Se ejecuta automáticamente con cada 'git push' a main
+    branches: [ main ]
 
 permissions:
   contents: write
 
 jobs:
+  # JOB 1: Compila la versión Web y el APK de Android en servidor Linux
   build-web-and-apk:
     runs-on: ubuntu-latest
-
-    # Variable para silenciar avisos de transición de Node en los ejecutores
-    env:
-      ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: 'true'
-
     steps:
-      - name: 1. Obtener código fuente
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: 2. Configurar Java para Android
-        uses: actions/setup-java@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: 'zulu'
           java-version: '17'
 
-      - name: 3. Instalar SDK de Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.x'
           channel: 'stable'
 
-      - name: 4. Descargar dependencias
-        run: flutter pub get
+      - run: flutter pub get
+      - run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
+      - run: flutter build apk --release
 
-      - name: 5. Compilar versión Web
-        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
-
-      - name: 6. Compilar ejecutable APK para Android
-        run: flutter build apk --release
-
-      - name: 7. Publicar sitio Web en GitHub Pages
+      - name: Publicar Sitio Web en GitHub Pages
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./build/web
 
-      - name: 8. Subir el APK de Android como paquete descargable
+      - name: Subir APK de Android
         uses: actions/upload-artifact@v4
         with:
           name: App-Android-APK
           path: build/app/outputs/flutter-apk/app-release.apk
+
+  # JOB 2: Compila ejecutable nativo para Pop!_OS / Linux
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar librerías de desarrollo de Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.x'
+          channel: 'stable'
+
+      - run: flutter pub get
+      - run: flutter build linux --release
+
+      - name: Subir Ejecutable de Linux
+        uses: actions/upload-artifact@v4
+        with:
+          name: App-Escritorio-Linux
+          path: build/linux/x64/release/bundle/
+
+  # JOB 3: Compila ejecutable ejecutable (.exe) para Windows
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.x'
+          channel: 'stable'
+
+      - run: flutter pub get
+      - run: flutter build windows --release
+
+      - name: Subir Ejecutable de Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: App-Escritorio-Windows
+          path: build/windows/x64/runner/Release/
